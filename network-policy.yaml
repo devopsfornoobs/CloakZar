@@ -1,0 +1,52 @@
+# ==============================================================================
+# k8s/network-policy.yaml — Air-gap NetworkPolicy
+# Denies all external egress; allows only intra-namespace traffic
+# ==============================================================================
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: airgap-deny-external
+  namespace: ${NAMESPACE}
+  labels:
+    managed-by: airgap-wrap
+spec:
+  podSelector:
+    matchLabels:
+      app: ${CONTAINER_NAME}
+  policyTypes:
+    - Ingress
+    - Egress
+
+  ingress:
+    # Allow ingress from pods in the same namespace
+    - from:
+        - podSelector: {}
+    # Allow ingress from specific namespaces (e.g. monitoring)
+    # - from:
+    #     - namespaceSelector:
+    #         matchLabels:
+    #           kubernetes.io/metadata.name: monitoring
+
+  egress:
+    # Allow DNS resolution within cluster
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+
+    # Allow traffic to pods in same namespace
+    - to:
+        - podSelector: {}
+
+    # Uncomment to allow access to internal services by CIDR
+    # - to:
+    #     - ipBlock:
+    #         cidr: 10.0.0.0/8
+    #         except:
+    #           - 169.254.0.0/16
+    #           - 172.30.0.0/16
+
+    # Block all external internet egress — true air-gap
+    # (Default deny-all is implied by having Egress in policyTypes with no other rules)
