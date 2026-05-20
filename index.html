@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AIRGAP WRAP — Control Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ── Reset & Variables ─────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0b0d;
+    --bg2:       #0f1114;
+    --bg3:       #141720;
+    --border:    #1e2330;
+    --border2:   #2a3045;
+    --text:      #c8d0e0;
+    --text2:     #6b7590;
+    --text3:     #3d4560;
+    --accent:    #00e5ff;
+    --accent2:   #0099bb;
+    --ok:        #00e676;
+    --warn:      #ffab00;
+    --danger:    #ff3d57;
+    --purple:    #b388ff;
+    --glow:      rgba(0,229,255,0.08);
+    --glow2:     rgba(0,229,255,0.15);
+  }
+
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid noise texture overlay ────────────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* ── Layout ─────────────────────────────────────────────────────────────── */
+  .shell { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    min-height: 100vh;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .brand {
+    padding: 24px 20px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .brand-sub {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    margin-top: 3px;
+  }
+  .version-pill {
+    display: inline-block;
+    font-size: 9px;
+    background: var(--border);
+    color: var(--text2);
+    padding: 2px 7px;
+    border-radius: 99px;
+    margin-top: 8px;
+    letter-spacing: 0.05em;
+  }
+
+  .nav { padding: 16px 0; flex: 1; }
+  .nav-section-label {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    color: var(--text3);
+    text-transform: uppercase;
+    padding: 12px 20px 6px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 20px;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+    font-size: 12px;
+  }
+  .nav-item:hover { color: var(--text); background: var(--glow); }
+  .nav-item.active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: var(--glow);
+  }
+  .nav-icon { font-size: 14px; width: 18px; text-align: center; }
+
+  .sidebar-footer {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 6px var(--ok);
+    margin-right: 6px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; } 50% { opacity: 0.4; }
+  }
+
+  /* Main */
+  .main {
+    flex: 1;
+    padding: 32px 36px;
+    min-width: 0;
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Page header ────────────────────────────────────────────────────────── */
+  .page-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .page-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    color: #fff;
+    letter-spacing: -0.01em;
+  }
+  .page-desc { color: var(--text2); margin-top: 4px; font-size: 12px; }
+
+  /* ── Cards ──────────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  /* ── Form elements ──────────────────────────────────────────────────────── */
+  .field { margin-bottom: 16px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text2);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  label .req { color: var(--accent); margin-left: 2px; }
+
+  input[type=text], input[type=number], select, textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    appearance: none;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent2);
+    box-shadow: 0 0 0 2px rgba(0,153,187,0.2);
+  }
+  input::placeholder { color: var(--text3); }
+  select option { background: var(--bg3); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* Toggle group */
+  .toggle-group { display: flex; gap: 0; }
+  .toggle-btn {
+    flex: 1;
+    padding: 9px 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .toggle-btn:first-child { border-radius: 4px 0 0 4px; }
+  .toggle-btn:last-child { border-radius: 0 4px 4px 0; }
+  .toggle-btn:not(:first-child) { border-left: none; }
+  .toggle-btn.active {
+    background: var(--accent2);
+    color: #000;
+    border-color: var(--accent2);
+    font-weight: 700;
+  }
+  .toggle-btn:hover:not(.active) { color: var(--text); background: var(--border); }
+
+  /* Checkbox */
+  .checkbox-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0;
+    cursor: pointer;
+    user-select: none;
+  }
+  .checkbox-row input[type=checkbox] {
+    width: 16px; height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .checkbox-label { font-size: 12px; color: var(--text); }
+  .checkbox-hint { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* ── Buttons ────────────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px;
+    border: 1px solid;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    outline: none;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+  }
+  .btn-primary:hover {
+    background: #33ecff;
+    border-color: #33ecff;
+    box-shadow: 0 0 20px rgba(0,229,255,0.3);
+  }
+  .btn-secondary {
+    background: transparent;
+    border-color: var(--border2);
+    color: var(--text);
+  }
+  .btn-secondary:hover { border-color: var(--text2); background: var(--border); }
+  .btn-danger {
+    background: transparent;
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .btn-danger:hover { background: rgba(255,61,87,0.1); }
+  .btn-ok {
+    background: transparent;
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+  .btn-ok:hover { background: rgba(0,230,118,0.1); }
+  .btn-sm { padding: 6px 14px; font-size: 10px; }
+
+  .btn-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+
+  /* ── Terminal / command output ──────────────────────────────────────────── */
+  .terminal {
+    background: #050608;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-top: 20px;
+  }
+  .terminal-header {
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .terminal-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .terminal-dot.r { background: #ff5f57; }
+  .terminal-dot.y { background: #febc2e; }
+  .terminal-dot.g { background: #28c840; }
+  .terminal-label {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+  }
+  .terminal-body {
+    padding: 16px 20px;
+    min-height: 80px;
+    position: relative;
+  }
+  .cmd-line {
+    color: var(--accent);
+    word-break: break-all;
+    line-height: 1.8;
+    font-size: 12px;
+  }
+  .cmd-line .prompt { color: var(--text3); }
+  .cmd-line .flag { color: var(--purple); }
+  .cmd-line .value { color: var(--ok); }
+  .copy-btn {
+    position: absolute; top: 12px; right: 14px;
+    background: var(--border);
+    border: 1px solid var(--border2);
+    border-radius: 3px;
+    color: var(--text2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
+
+  /* ── Status cards (dashboard) ───────────────────────────────────────────── */
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 20px;
+  }
+  .stat-label { font-size: 10px; color: var(--text3); letter-spacing: 0.12em; text-transform: uppercase; }
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    color: #fff;
+    margin: 4px 0 2px;
+    line-height: 1;
+  }
+  .stat-sub { font-size: 10px; color: var(--text2); }
+  .stat-accent { color: var(--accent); }
+  .stat-ok { color: var(--ok); }
+  .stat-warn { color: var(--warn); }
+  .stat-danger { color: var(--danger); }
+
+  /* ── Step wizard ────────────────────────────────────────────────────────── */
+  .steps {
+    display: flex; gap: 0;
+    margin-bottom: 28px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .step {
+    flex: 1; padding: 14px 16px;
+    border-right: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .step:last-child { border-right: none; }
+  .step-num {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .step-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text2);
+    margin-top: 3px;
+  }
+  .step.active { background: var(--glow); }
+  .step.active .step-num { color: var(--accent); }
+  .step.active .step-name { color: var(--accent); }
+  .step.done .step-name { color: var(--ok); }
+  .step.done::after {
+    content: '✓';
+    position: absolute;
+    top: 12px; right: 14px;
+    color: var(--ok);
+    font-size: 12px;
+  }
+  .step:hover:not(.active) { background: var(--glow); }
+
+  /* Step content */
+  .step-panel { display: none; }
+  .step-panel.active { display: block; }
+
+  /* ── Badges ─────────────────────────────────────────────────────────────── */
+  .badge {
+    display: inline-block;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-weight: 700;
+  }
+  .badge-ok     { background: rgba(0,230,118,0.15); color: var(--ok); border: 1px solid rgba(0,230,118,0.3); }
+  .badge-warn   { background: rgba(255,171,0,0.15); color: var(--warn); border: 1px solid rgba(255,171,0,0.3); }
+  .badge-danger { background: rgba(255,61,87,0.15); color: var(--danger); border: 1px solid rgba(255,61,87,0.3); }
+  .badge-info   { background: rgba(0,229,255,0.1); color: var(--accent); border: 1px solid rgba(0,229,255,0.2); }
+
+  /* ── Log stream ─────────────────────────────────────────────────────────── */
+  .log-stream {
+    background: #050608;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    font-size: 11px;
+    height: 260px;
+    overflow-y: auto;
+    line-height: 1.9;
+  }
+  .log-line { display: block; }
+  .log-ts { color: var(--text3); margin-right: 8px; }
+  .log-info { color: var(--accent); }
+  .log-ok   { color: var(--ok); }
+  .log-warn { color: var(--warn); }
+  .log-err  { color: var(--danger); }
+
+  /* ── Table ──────────────────────────────────────────────────────────────── */
+  .data-table { width: 100%; border-collapse: collapse; }
+  .data-table th {
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+  }
+  .data-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    vertical-align: middle;
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--glow); }
+
+  /* ── Divider ────────────────────────────────────────────────────────────── */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* ── Callout ────────────────────────────────────────────────────────────── */
+  .callout {
+    padding: 12px 16px;
+    border-radius: 4px;
+    border-left: 3px solid;
+    font-size: 12px;
+    margin-bottom: 16px;
+  }
+  .callout-info  { background: rgba(0,229,255,0.07); border-color: var(--accent); color: var(--text); }
+  .callout-warn  { background: rgba(255,171,0,0.07); border-color: var(--warn);   color: var(--text); }
+  .callout-ok    { background: rgba(0,230,118,0.07); border-color: var(--ok);     color: var(--text); }
+
+  /* ── Scrollbar ──────────────────────────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+
+  /* ── Animations ─────────────────────────────────────────────────────────── */
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .page.active { animation: slideIn 0.2s ease; }
+
+  /* ── Responsive ─────────────────────────────────────────────────────────── */
+  @media (max-width: 900px) {
+    .sidebar { width: 180px; }
+    .main { padding: 20px; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .field-row, .field-row-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .shell { flex-direction: column; }
+    .sidebar { width: 100%; min-height: auto; position: relative; height: auto; }
+    .nav { display: flex; flex-wrap: wrap; padding: 8px; }
+    .nav-section-label { display: none; }
+    .nav-item { border-left: none; border-bottom: 2px solid transparent; padding: 8px 12px; font-size: 11px; }
+    .nav-item.active { border-bottom-color: var(--accent); }
+    .steps { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-title">⬡ AirGap</div>
+      <div class="brand-sub">Container Wrapper</div>
+      <div class="version-pill">v1.0.0</div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-section-label">Operations</div>
+      <div class="nav-item active" onclick="nav('dashboard')">
+        <span class="nav-icon">◈</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="nav('bundle')">
+        <span class="nav-icon">⬡</span> Bundle
+      </div>
+      <div class="nav-item" onclick="nav('deploy')">
+        <span class="nav-icon">▶</span> Deploy
+      </div>
+      <div class="nav-item" onclick="nav('manage')">
+        <span class="nav-icon">⊞</span> Manage
+      </div>
+      <div class="nav-section-label">Kubernetes</div>
+      <div class="nav-item" onclick="nav('k8s')">
+        <span class="nav-icon">☸</span> K8s Preload
+      </div>
+      <div class="nav-item" onclick="nav('netpolicy')">
+        <span class="nav-icon">⛨</span> Network Policy
+      </div>
+      <div class="nav-section-label">System</div>
+      <div class="nav-item" onclick="nav('verify')">
+        <span class="nav-icon">✦</span> Verify
+      </div>
+      <div class="nav-item" onclick="nav('settings')">
+        <span class="nav-icon">⚙</span> Settings
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div style="font-size:11px;color:var(--text2);">
+        <span class="status-dot"></span>UI Active
+      </div>
+      <div style="font-size:10px;color:var(--text3);margin-top:4px;">
+        Air-gap mode · No egress
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ─────────────────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- DASHBOARD ──────────────────────────────────────────────────────────── -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-desc">System overview · air-gapped deployment status</div>
+        </div>
+        <span class="badge badge-ok">● Air-Gap Active</span>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:20px;">
+        <div class="stat-card">
+          <div class="stat-label">Deploy Mode</div>
+          <div class="stat-value stat-accent" id="dash-mode">—</div>
+          <div class="stat-sub">standalone / kubernetes</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Runtime</div>
+          <div class="stat-value" id="dash-runtime" style="font-size:18px;padding-top:5px;">Auto-detect</div>
+          <div class="stat-sub">docker · podman · nerdctl</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Pull Policy</div>
+          <div class="stat-value stat-ok">NEVER</div>
+          <div class="stat-sub">true air-gap enforced</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">⬡ Configured Image</div>
+          <table class="data-table">
+            <tr><th>Field</th><th>Value</th></tr>
+            <tr><td>Image</td><td id="di-image" style="color:var(--accent)">—</td></tr>
+            <tr><td>Archive</td><td id="di-tar">—</td></tr>
+            <tr><td>Container</td><td id="di-name">—</td></tr>
+            <tr><td>Port Map</td><td id="di-port">—</td></tr>
+            <tr><td>Namespace</td><td id="di-ns">—</td></tr>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-title">◈ Quick Actions</div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <button class="btn btn-primary" onclick="nav('deploy')">
+              ▶ &nbsp;New Deployment
+            </button>
+            <button class="btn btn-secondary" onclick="nav('bundle')">
+              ⬡ &nbsp;Create Bundle
+            </button>
+            <button class="btn btn-secondary" onclick="nav('verify')">
+              ✦ &nbsp;Verify Archive
+            </button>
+            <button class="btn btn-secondary" onclick="nav('k8s')">
+              ☸ &nbsp;K8s Node Preload
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⊞ Command History</div>
+        <div class="log-stream" id="cmd-history">
+          <span class="log-line"><span class="log-ts">00:00:00</span><span class="log-info">[INFO]</span>  AirGap Wrap UI initialised — waiting for configuration.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- BUNDLE ─────────────────────────────────────────────────────────────── -->
+    <div id="page-bundle" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Create Bundle</div>
+          <div class="page-desc">Package an image + wrapper into a portable air-gap archive</div>
+        </div>
+      </div>
+
+      <div class="callout callout-info">
+        Run <strong>bundle.sh</strong> on an internet-connected machine. Transfer the output <code>.tar.gz</code> (+ <code>.sha256</code>) to the air-gapped target.
+      </div>
+
+      <div class="card">
+        <div class="card-title">⬡ Image Source</div>
+        <div class="field-row">
+          <div class="field">
+            <label>Image Name<span class="req">*</span></label>
+            <input type="text" id="b-image" placeholder="myapp:1.2.3" oninput="buildBundle()">
+          </div>
+          <div class="field">
+            <label>Bundle Output Name</label>
+            <input type="text" id="b-name" placeholder="auto (image-name-timestamp)" oninput="buildBundle()">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Container Runtime</label>
+            <select id="b-runtime" onchange="buildBundle()">
+              <option value="auto">auto-detect</option>
+              <option value="docker">docker</option>
+              <option value="podman">podman</option>
+              <option value="nerdctl">nerdctl</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Compression</label>
+            <select id="b-compress" onchange="buildBundle()">
+              <option value="gzip">gzip (.tar.gz)</option>
+              <option value="zstd">zstd (.tar.zst) — faster</option>
+              <option value="none">none (.tar) — uncompressed</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Target Platforms <small style="color:var(--text3)">(leave blank for current host)</small></label>
+          <input type="text" id="b-platforms" placeholder="linux/amd64,linux/arm64" oninput="buildBundle()">
+        </div>
+        <div class="field">
+          <label>Extra Includes <small style="color:var(--text3)">(comma-separated paths)</small></label>
+          <input type="text" id="b-includes" placeholder="./certs,./extra-config" oninput="buildBundle()">
+        </div>
+        <div class="divider"></div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="b-sign" onchange="buildBundle()">
+          <div>
+            <div class="checkbox-label">GPG Sign bundle</div>
+            <div class="checkbox-hint">Requires GPG_KEY_ID environment variable</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+          <div class="terminal-label">scripts/bundle.sh</div>
+        </div>
+        <div class="terminal-body">
+          <div class="cmd-line" id="bundle-cmd"><span class="prompt">$ </span><em style="color:var(--text3)">Fill in the form above to generate command</em></div>
+          <button class="copy-btn" onclick="copyCmd('bundle-cmd', this)">copy</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEPLOY ─────────────────────────────────────────────────────────────── -->
+    <div id="page-deploy" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Deploy</div>
+          <div class="page-desc">Load image &amp; deploy to standalone host or Kubernetes</div>
+        </div>
+      </div>
+
+      <div class="steps" id="deploy-steps">
+        <div class="step active" id="step-tab-1" onclick="setStep(1)">
+          <div class="step-num">Step 01</div>
+          <div class="step-name">Image Config</div>
+        </div>
+        <div class="step" id="step-tab-2" onclick="setStep(2)">
+          <div class="step-num">Step 02</div>
+          <div class="step-name">Deploy Target</div>
+        </div>
+        <div class="step" id="step-tab-3" onclick="setStep(3)">
+          <div class="step-num">Step 03</div>
+          <div class="step-name">Network &amp; Env</div>
+        </div>
+        <div class="step" id="step-tab-4" onclick="setStep(4)">
+          <div class="step-num">Step 04</div>
+          <div class="step-name">Review &amp; Run</div>
+        </div>
+      </div>
+
+      <!-- Step 1 -->
+      <div id="step-1" class="step-panel active">
+        <div class="card">
+          <div class="card-title">⬡ Image Configuration</div>
+          <div class="field">
+            <label>Image Archive Path<span class="req">*</span></label>
+            <input type="text" id="d-tar" placeholder="./myapp-airgap-20250517.tar.gz" oninput="buildDeploy()">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Image Name &amp; Tag<span class="req">*</span></label>
+              <input type="text" id="d-image" placeholder="myapp:1.2.3" oninput="buildDeploy()">
+            </div>
+            <div class="field">
+              <label>Container / Deployment Name</label>
+              <input type="text" id="d-name" placeholder="airgap-app" oninput="buildDeploy()">
+            </div>
+          </div>
+          <div class="field">
+            <label>Pull Policy</label>
+            <div class="toggle-group">
+              <button class="toggle-btn active" onclick="setPull(this,'never')">never (air-gap)</button>
+              <button class="toggle-btn" onclick="setPull(this,'if-not-present')">if-not-present</button>
+              <button class="toggle-btn" onclick="setPull(this,'always')">always</button>
+            </div>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="setStep(2)">Next →</button>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div id="step-2" class="step-panel">
+        <div class="card">
+          <div class="card-title">▶ Deploy Target</div>
+          <div class="field">
+            <label>Deploy Mode</label>
+            <div class="toggle-group">
+              <button class="toggle-btn active" id="mode-standalone" onclick="setMode(this,'standalone')">Standalone</button>
+              <button class="toggle-btn" id="mode-kubernetes" onclick="setMode(this,'kubernetes')">Kubernetes</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Container Runtime</label>
+            <select id="d-runtime" onchange="buildDeploy()">
+              <option value="auto">auto-detect</option>
+              <option value="docker">docker</option>
+              <option value="podman">podman</option>
+              <option value="nerdctl">nerdctl</option>
+              <option value="lima">lima (macOS)</option>
+            </select>
+          </div>
+          <div id="k8s-fields" style="display:none">
+            <div class="field-row">
+              <div class="field">
+                <label>Kubernetes Namespace</label>
+                <input type="text" id="d-ns" placeholder="default" oninput="buildDeploy()">
+              </div>
+              <div class="field">
+                <label>kubectl / oc Binary</label>
+                <select id="d-k8scli" onchange="buildDeploy()">
+                  <option value="kubectl">kubectl</option>
+                  <option value="oc">oc (OpenShift)</option>
+                </select>
+              </div>
+            </div>
+            <div class="callout callout-warn">
+              Ensure image is pre-loaded on all cluster nodes using <strong>K8s Preload</strong> before deploying. Use <code>imagePullPolicy: Never</code> (generated automatically).
+            </div>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-secondary" onclick="setStep(1)">← Back</button>
+          <button class="btn btn-primary" onclick="setStep(3)">Next →</button>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div id="step-3" class="step-panel">
+        <div class="card">
+          <div class="card-title">◈ Network &amp; Environment</div>
+          <div class="field-row">
+            <div class="field">
+              <label>Port Mapping <small style="color:var(--text3)">host:container</small></label>
+              <input type="text" id="d-port" placeholder="8080:80" oninput="buildDeploy()">
+            </div>
+            <div class="field">
+              <label>Registry Mirror <small style="color:var(--text3)">optional</small></label>
+              <input type="text" id="d-mirror" placeholder="http://registry.internal:5000" oninput="buildDeploy()">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Data Directory</label>
+              <input type="text" id="d-data" placeholder="./data" oninput="buildDeploy()">
+            </div>
+            <div class="field">
+              <label>Config Directory</label>
+              <input type="text" id="d-config" placeholder="./config" oninput="buildDeploy()">
+            </div>
+          </div>
+          <div class="field">
+            <label>Extra Hosts <small style="color:var(--text3)">host:ip,host:ip — air-gap DNS overrides</small></label>
+            <input type="text" id="d-hosts" placeholder="db.internal:10.0.1.5,cache.internal:10.0.1.6" oninput="buildDeploy()">
+          </div>
+          <div class="field">
+            <label>Environment File</label>
+            <input type="text" id="d-envfile" placeholder="./config/app.env" oninput="buildDeploy()">
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-secondary" onclick="setStep(2)">← Back</button>
+          <button class="btn btn-primary" onclick="setStep(4)">Review →</button>
+        </div>
+      </div>
+
+      <!-- Step 4 -->
+      <div id="step-4" class="step-panel">
+        <div class="card">
+          <div class="card-title">✦ Review &amp; Execute</div>
+          <div class="callout callout-ok">
+            Commands are generated below. Copy each line and run it in order on the target host.
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div style="font-size:10px;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase;margin-bottom:8px;">① Verify Archive</div>
+            <div class="terminal">
+              <div class="terminal-header">
+                <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+                <div class="terminal-label">verify</div>
+              </div>
+              <div class="terminal-body">
+                <div class="cmd-line" id="review-verify"></div>
+                <button class="copy-btn" onclick="copyCmd('review-verify',this)">copy</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-bottom:12px;">
+            <div style="font-size:10px;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase;margin-bottom:8px;">② Load Image</div>
+            <div class="terminal">
+              <div class="terminal-header">
+                <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+                <div class="terminal-label">load</div>
+              </div>
+              <div class="terminal-body">
+                <div class="cmd-line" id="review-load"></div>
+                <button class="copy-btn" onclick="copyCmd('review-load',this)">copy</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:10px;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase;margin-bottom:8px;">③ Deploy</div>
+            <div class="terminal">
+              <div class="terminal-header">
+                <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+                <div class="terminal-label">deploy</div>
+              </div>
+              <div class="terminal-body">
+                <div class="cmd-line" id="review-deploy"></div>
+                <button class="copy-btn" onclick="copyCmd('review-deploy',this)">copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-secondary" onclick="setStep(3)">← Back</button>
+          <button class="btn btn-ok" onclick="finaliseConfig()">✓ &nbsp;Save to Dashboard</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MANAGE ─────────────────────────────────────────────────────────────── -->
+    <div id="page-manage" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Manage</div>
+          <div class="page-desc">Container lifecycle commands</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⊞ Lifecycle Controls</div>
+        <div class="callout callout-info" style="margin-bottom:20px;">
+          These commands operate on the container configured in Deploy. Copy the generated command and run it on the target host.
+        </div>
+
+        <table class="data-table" style="margin-bottom:20px;">
+          <tr>
+            <th>Command</th><th>Description</th><th>Action</th>
+          </tr>
+          <tr>
+            <td><code style="color:var(--ok)">start</code></td>
+            <td>Start a stopped container</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="mgmtCmd('start')">Generate ↗</button></td>
+          </tr>
+          <tr>
+            <td><code style="color:var(--warn)">stop</code></td>
+            <td>Gracefully stop container</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="mgmtCmd('stop')">Generate ↗</button></td>
+          </tr>
+          <tr>
+            <td><code style="color:var(--accent)">restart</code></td>
+            <td>Restart container</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="mgmtCmd('restart')">Generate ↗</button></td>
+          </tr>
+          <tr>
+            <td><code style="color:var(--accent)">status</code></td>
+            <td>Show container / pod status</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="mgmtCmd('status')">Generate ↗</button></td>
+          </tr>
+          <tr>
+            <td><code style="color:var(--accent)">logs</code></td>
+            <td>Tail container logs</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="mgmtCmd('logs')">Generate ↗</button></td>
+          </tr>
+          <tr>
+            <td><code style="color:var(--purple)">shell</code></td>
+            <td>Interactive shell inside container</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="mgmtCmd('shell')">Generate ↗</button></td>
+          </tr>
+          <tr>
+            <td><code style="color:var(--ok)">export</code></td>
+            <td>Export container state to tar</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="mgmtCmd('export')">Generate ↗</button></td>
+          </tr>
+          <tr>
+            <td><code style="color:var(--danger)">uninstall</code></td>
+            <td>Remove container + network + k8s resources</td>
+            <td><button class="btn btn-danger btn-sm" onclick="mgmtCmd('uninstall')">Generate ↗</button></td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="terminal" id="mgmt-terminal" style="display:none">
+        <div class="terminal-header">
+          <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+          <div class="terminal-label" id="mgmt-terminal-label">command</div>
+        </div>
+        <div class="terminal-body">
+          <div class="cmd-line" id="mgmt-cmd"></div>
+          <button class="copy-btn" onclick="copyCmd('mgmt-cmd',this)">copy</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- K8S PRELOAD ─────────────────────────────────────────────────────────── -->
+    <div id="page-k8s" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">K8s Node Preload</div>
+          <div class="page-desc">Push image tar to every cluster node via SSH — no registry required</div>
+        </div>
+      </div>
+
+      <div class="callout callout-warn">
+        Run this on a machine with SSH access to all cluster nodes <em>before</em> deploying the workload. Requires <code>scp</code> and <code>ssh</code>.
+      </div>
+
+      <div class="card">
+        <div class="card-title">☸ Node Configuration</div>
+        <div class="field-row">
+          <div class="field">
+            <label>Image Archive<span class="req">*</span></label>
+            <input type="text" id="k-tar" placeholder="./myapp.tar" oninput="buildK8s()">
+          </div>
+          <div class="field">
+            <label>Image Name:Tag<span class="req">*</span></label>
+            <input type="text" id="k-image" placeholder="myapp:1.2.3" oninput="buildK8s()">
+          </div>
+        </div>
+        <div class="field">
+          <label>Node IPs / Hostnames <small style="color:var(--text3)">(comma-separated, or blank for kubectl auto-detect)</small></label>
+          <input type="text" id="k-nodes" placeholder="192.168.1.10,192.168.1.11,192.168.1.12" oninput="buildK8s()">
+        </div>
+        <div class="field-row-3">
+          <div class="field">
+            <label>SSH User</label>
+            <input type="text" id="k-user" placeholder="root" oninput="buildK8s()">
+          </div>
+          <div class="field">
+            <label>SSH Key Path</label>
+            <input type="text" id="k-key" placeholder="~/.ssh/id_rsa" oninput="buildK8s()">
+          </div>
+          <div class="field">
+            <label>Node Runtime</label>
+            <select id="k-runtime" onchange="buildK8s()">
+              <option value="containerd">containerd</option>
+              <option value="crio">crio</option>
+              <option value="docker">docker</option>
+              <option value="k3s">k3s</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Containerd Namespace <small style="color:var(--text3)">(containerd/k3s only)</small></label>
+          <input type="text" id="k-ns" placeholder="k8s.io" oninput="buildK8s()">
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="k-parallel" onchange="buildK8s()">
+          <div>
+            <div class="checkbox-label">Load nodes in parallel</div>
+            <div class="checkbox-hint">Faster for large clusters; uses background processes</div>
+          </div>
+        </div>
+        <div class="checkbox-row">
+          <input type="checkbox" id="k-dryrun" onchange="buildK8s()">
+          <div>
+            <div class="checkbox-label">Dry run</div>
+            <div class="checkbox-hint">Print commands without executing</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+          <div class="terminal-label">scripts/k8s-preload.sh</div>
+        </div>
+        <div class="terminal-body">
+          <div class="cmd-line" id="k8s-cmd"><span class="prompt">$ </span><em style="color:var(--text3)">Fill in the form above to generate command</em></div>
+          <button class="copy-btn" onclick="copyCmd('k8s-cmd',this)">copy</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NETWORK POLICY ──────────────────────────────────────────────────────── -->
+    <div id="page-netpolicy" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Network Policy</div>
+          <div class="page-desc">Generate Kubernetes NetworkPolicy for true egress isolation</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">⛨ Policy Configuration</div>
+          <div class="field">
+            <label>App Label<span class="req">*</span></label>
+            <input type="text" id="np-app" placeholder="myapp" oninput="buildNetpolicy()">
+          </div>
+          <div class="field">
+            <label>Namespace<span class="req">*</span></label>
+            <input type="text" id="np-ns" placeholder="default" oninput="buildNetpolicy()">
+          </div>
+          <div class="divider"></div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="np-deny-egress" checked onchange="buildNetpolicy()">
+            <div>
+              <div class="checkbox-label">Deny all external egress</div>
+              <div class="checkbox-hint">True air-gap — blocks internet access from pods</div>
+            </div>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="np-allow-dns" checked onchange="buildNetpolicy()">
+            <div>
+              <div class="checkbox-label">Allow cluster DNS (port 53)</div>
+              <div class="checkbox-hint">Required for service discovery to work</div>
+            </div>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="np-allow-same-ns" checked onchange="buildNetpolicy()">
+            <div>
+              <div class="checkbox-label">Allow same-namespace traffic</div>
+              <div class="checkbox-hint">Pods in same namespace can communicate</div>
+            </div>
+          </div>
+          <div class="field" style="margin-top:12px;">
+            <label>Allowed Egress CIDRs <small style="color:var(--text3)">(one per line)</small></label>
+            <textarea id="np-cidrs" rows="3" placeholder="10.0.0.0/8&#10;172.16.0.0/12" oninput="buildNetpolicy()"></textarea>
+          </div>
+          <div class="btn-group" style="margin-top:8px;">
+            <button class="btn btn-primary" onclick="buildNetpolicy()">Generate YAML</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-title">Apply Command</div>
+            <div class="terminal" style="margin-top:0;">
+              <div class="terminal-header">
+                <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+                <div class="terminal-label">kubectl</div>
+              </div>
+              <div class="terminal-body">
+                <div class="cmd-line" id="np-apply-cmd"><span class="prompt">$ </span><em style="color:var(--text3)">Generate policy first</em></div>
+                <button class="copy-btn" onclick="copyCmd('np-apply-cmd',this)">copy</button>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:0;">
+            <div class="card-title">Generated YAML</div>
+            <pre id="np-yaml" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);white-space:pre-wrap;word-break:break-all;max-height:380px;overflow-y:auto;line-height:1.7;"><em style="color:var(--text3)">Configure policy and click Generate YAML</em></pre>
+            <button class="btn btn-secondary btn-sm" style="margin-top:12px;" onclick="copyNetpolicyYaml()">copy YAML</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VERIFY ─────────────────────────────────────────────────────────────── -->
+    <div id="page-verify" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Verify Archive</div>
+          <div class="page-desc">SHA-256 integrity check + tar structure inspection</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">✦ Archive Verification</div>
+        <div class="field">
+          <label>Image Archive Path<span class="req">*</span></label>
+          <input type="text" id="v-tar" placeholder="./myapp-airgap-20250517.tar.gz" oninput="buildVerify()">
+        </div>
+        <div class="field">
+          <label>Expected SHA-256 <small style="color:var(--text3)">(optional — paste from .sha256 file)</small></label>
+          <input type="text" id="v-digest" placeholder="a3f2e1..." oninput="buildVerify()">
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-header">
+          <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+          <div class="terminal-label">verify commands</div>
+        </div>
+        <div class="terminal-body" style="min-height:100px;">
+          <div class="cmd-line" id="verify-cmd"><span class="prompt">$ </span><em style="color:var(--text3)">Enter archive path above</em></div>
+          <button class="copy-btn" onclick="copyCmd('verify-cmd',this)">copy</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <div class="card-title">✦ Wrapper Verify Command</div>
+        <div class="terminal" style="margin-top:0;">
+          <div class="terminal-header">
+            <div class="terminal-dot r"></div><div class="terminal-dot y"></div><div class="terminal-dot g"></div>
+            <div class="terminal-label">airgap-wrap.sh verify</div>
+          </div>
+          <div class="terminal-body">
+            <div class="cmd-line" id="verify-wrap-cmd"><span class="prompt">$ </span><em style="color:var(--text3)">Enter archive path above</em></div>
+            <button class="copy-btn" onclick="copyCmd('verify-wrap-cmd',this)">copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS ───────────────────────────────────────────────────────────── -->
+    <div id="page-settings" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Settings</div>
+          <div class="page-desc">Global defaults · wrapper path · preferences</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⚙ Wrapper Path</div>
+        <div class="field">
+          <label>Path to airgap-wrap.sh</label>
+          <input type="text" id="s-wrapper" value="./airgap-wrap.sh" oninput="saveSettings()">
+        </div>
+        <div class="field">
+          <label>Path to scripts/</label>
+          <input type="text" id="s-scripts" value="./scripts" oninput="saveSettings()">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⚙ Global Defaults</div>
+        <div class="field-row">
+          <div class="field">
+            <label>Default Runtime</label>
+            <select id="s-runtime" onchange="saveSettings()">
+              <option value="auto">auto-detect</option>
+              <option value="docker">docker</option>
+              <option value="podman">podman</option>
+              <option value="nerdctl">nerdctl</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Default Deploy Mode</label>
+            <select id="s-mode" onchange="saveSettings()">
+              <option value="standalone">standalone</option>
+              <option value="kubernetes">kubernetes</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Default Namespace</label>
+            <input type="text" id="s-ns" placeholder="default" oninput="saveSettings()">
+          </div>
+          <div class="field">
+            <label>Default Data Dir</label>
+            <input type="text" id="s-data" placeholder="./data" oninput="saveSettings()">
+          </div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="saveSettings(); alert('Settings saved!')">Save Defaults</button>
+          <button class="btn btn-secondary" onclick="resetSettings()">Reset</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⚙ About</div>
+        <table class="data-table">
+          <tr><td>Wrapper Version</td><td style="color:var(--accent)">1.0.0</td></tr>
+          <tr><td>UI Version</td><td style="color:var(--accent)">1.0.0</td></tr>
+          <tr><td>Supported Runtimes</td><td>docker, podman, nerdctl, lima</td></tr>
+          <tr><td>Supported Architectures</td><td>amd64, arm64, armv7, s390x, ppc64le</td></tr>
+          <tr><td>Kubernetes Support</td><td>k3s, upstream k8s, OpenShift</td></tr>
+          <tr><td>Pull Policy Default</td><td style="color:var(--ok)">never (true air-gap)</td></tr>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+const state = {
+  deployMode: 'standalone',
+  pullPolicy: 'never',
+  currentStep: 1,
+  wrapper: './airgap-wrap.sh',
+  scripts: './scripts',
+  config: {}
+};
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function nav(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ── Step wizard ───────────────────────────────────────────────────────────────
+function setStep(n) {
+  state.currentStep = n;
+  document.querySelectorAll('.step-panel').forEach((p,i) => {
+    p.classList.toggle('active', i+1 === n);
+  });
+  document.querySelectorAll('.step').forEach((s,i) => {
+    s.classList.remove('active','done');
+    if (i+1 < n) s.classList.add('done');
+    if (i+1 === n) s.classList.add('active');
+  });
+  if (n === 4) buildReview();
+}
+
+// ── Toggle helpers ────────────────────────────────────────────────────────────
+function setPull(el, val) {
+  el.closest('.toggle-group').querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  state.pullPolicy = val;
+  buildDeploy();
+}
+
+function setMode(el, val) {
+  el.closest('.toggle-group').querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  state.deployMode = val;
+  document.getElementById('k8s-fields').style.display = val === 'kubernetes' ? 'block' : 'none';
+  buildDeploy();
+}
+
+// ── Value helpers ─────────────────────────────────────────────────────────────
+const v = id => (document.getElementById(id) || {}).value || '';
+const checked = id => (document.getElementById(id) || {}).checked || false;
+
+function wrap(cmd) { return `${state.wrapper} ${cmd}`; }
+function scripts(s) { return `${state.scripts}/${s}`; }
+
+// ── Syntax-highlighted command ─────────────────────────────────────────────────
+function renderCmd(parts) {
+  // parts: array of {type:'prompt'|'cmd'|'flag'|'value'|'text', text}
+  return parts.map(p => {
+    if (p.type === 'prompt') return `<span class="prompt">$ </span>`;
+    if (p.type === 'flag')   return `<span class="flag">${esc(p.text)}</span>`;
+    if (p.type === 'value')  return `<span class="value">${esc(p.text)}</span>`;
+    return esc(p.text);
+  }).join('');
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function plainCmd(parts) {
+  return parts.filter(p => p.type !== 'prompt').map(p => p.text).join('');
+}
+
+// ── Bundle command ────────────────────────────────────────────────────────────
+function buildBundle() {
+  const image    = v('b-image');
+  const name     = v('b-name');
+  const runtime  = v('b-runtime');
+  const compress = v('b-compress');
+  const plats    = v('b-platforms');
+  const includes = v('b-includes');
+  const sign     = checked('b-sign');
+
+  if (!image) {
+    document.getElementById('bundle-cmd').innerHTML = '<span class="prompt">$ </span><em style="color:var(--text3)">Enter image name above</em>';
+    return;
+  }
+
+  let parts = [
+    {type:'prompt'},{type:'text',text: scripts('bundle.sh')},
+    {type:'flag',text:' \\\n  --image '},{type:'value',text:image}
+  ];
+  if (runtime !== 'auto') parts.push({type:'flag',text:' \\\n  --runtime '},{type:'value',text:runtime});
+  if (compress !== 'gzip') parts.push({type:'flag',text:' \\\n  --compress '},{type:'value',text:compress});
+  if (name)  parts.push({type:'flag',text:' \\\n  --name '},{type:'value',text:name});
+  if (plats) parts.push({type:'flag',text:' \\\n  --platforms '},{type:'value',text:plats});
+  if (includes) {
+    includes.split(',').forEach(inc => {
+      parts.push({type:'flag',text:' \\\n  --include '},{type:'value',text:inc.trim()});
+    });
+  }
+  if (sign) parts.push({type:'flag',text:' \\\n  --sign'});
+
+  document.getElementById('bundle-cmd').innerHTML = renderCmd(parts);
+}
+
+// ── Deploy command ────────────────────────────────────────────────────────────
+function buildDeploy() { /* live update as user types */ }
+
+function buildDeployCmd() {
+  const image   = v('d-image');
+  const name    = v('d-name');
+  const runtime = v('d-runtime');
+  const port    = v('d-port');
+  const mirror  = v('d-mirror');
+  const data    = v('d-data');
+  const cfg     = v('d-config');
+  const hosts   = v('d-hosts');
+  const envf    = v('d-envfile');
+  const ns      = v('d-ns');
+  const mode    = state.deployMode;
+
+  if (!image) return null;
+
+  let parts = [
+    {type:'prompt'},{type:'text',text: wrap('deploy')},
+    {type:'flag',text:' \\\n  --image '},{type:'value',text:image},
+    {type:'flag',text:' \\\n  --mode '},{type:'value',text:mode},
+    {type:'flag',text:' \\\n  --pull-policy '},{type:'value',text:state.pullPolicy}
+  ];
+  if (name)    parts.push({type:'flag',text:' \\\n  --name '},{type:'value',text:name});
+  if (runtime !== 'auto') parts.push({type:'flag',text:' \\\n  --runtime '},{type:'value',text:runtime});
+  if (port)    parts.push({type:'flag',text:' \\\n  --port '},{type:'value',text:port});
+  if (mirror)  parts.push({type:'flag',text:' \\\n  --mirror '},{type:'value',text:mirror});
+  if (data)    parts.push({type:'flag',text:' \\\n  --data-dir '},{type:'value',text:data});
+  if (cfg)     parts.push({type:'flag',text:' \\\n  --config-dir '},{type:'value',text:cfg});
+  if (hosts)   parts.push({type:'flag',text:' \\\n  --extra-hosts '},{type:'value',text:hosts});
+  if (envf)    parts.push({type:'flag',text:' \\\n  --env-file '},{type:'value',text:envf});
+  if (mode === 'kubernetes' && ns) parts.push({type:'flag',text:' \\\n  --namespace '},{type:'value',text:ns});
+
+  return parts;
+}
+
+function buildReview() {
+  const tar   = v('d-tar');
+  const image = v('d-image');
+
+  // Verify
+  const verifyParts = tar
+    ? [{type:'prompt'},{type:'text',text:wrap('verify')},{type:'flag',text:' --image-tar '},{type:'value',text:tar}]
+    : [{type:'prompt'},{type:'text',text:'# (no archive path set — skip if already loaded)'}];
+  document.getElementById('review-verify').innerHTML = renderCmd(verifyParts);
+
+  // Load
+  let loadParts = tar && image
+    ? [{type:'prompt'},{type:'text',text:wrap('load')},{type:'flag',text:' --image-tar '},{type:'value',text:tar},{type:'flag',text:' --image '},{type:'value',text:image}]
+    : [{type:'prompt'},{type:'text',text:'# (set image-tar and image name in Step 1)'}];
+  document.getElementById('review-load').innerHTML = renderCmd(loadParts);
+
+  // Deploy
+  const dp = buildDeployCmd();
+  document.getElementById('review-deploy').innerHTML = dp
+    ? renderCmd(dp)
+    : '<em style="color:var(--text3)">Set image name in Step 1</em>';
+}
+
+// ── Manage commands ───────────────────────────────────────────────────────────
+function mgmtCmd(cmd) {
+  const image = v('d-image');
+  const name  = v('d-name') || 'airgap-app';
+  const mode  = state.deployMode;
+  const ns    = v('d-ns') || 'default';
+
+  let parts = [{type:'prompt'},{type:'text',text:wrap(cmd)}];
+
+  if (['start','stop','restart','status','logs','shell','export','uninstall'].includes(cmd)) {
+    if (mode === 'kubernetes') {
+      parts.push({type:'flag',text:' --mode '},{type:'value',text:'kubernetes'});
+      parts.push({type:'flag',text:' --namespace '},{type:'value',text:ns});
+    }
+    if (name !== 'airgap-app') parts.push({type:'flag',text:' --name '},{type:'value',text:name});
+    if (image) parts.push({type:'flag',text:' --image '},{type:'value',text:image});
+  }
+
+  document.getElementById('mgmt-terminal').style.display = 'block';
+  document.getElementById('mgmt-terminal-label').textContent = cmd;
+  document.getElementById('mgmt-cmd').innerHTML = renderCmd(parts);
+}
+
+// ── K8s preload command ───────────────────────────────────────────────────────
+function buildK8s() {
+  const tar     = v('k-tar');
+  const image   = v('k-image');
+  const nodes   = v('k-nodes');
+  const user    = v('k-user');
+  const key     = v('k-key');
+  const rt      = v('k-runtime');
+  const ns      = v('k-ns');
+  const par     = checked('k-parallel');
+  const dry     = checked('k-dryrun');
+
+  if (!tar || !image) {
+    document.getElementById('k8s-cmd').innerHTML = '<span class="prompt">$ </span><em style="color:var(--text3)">Fill archive path and image name above</em>';
+    return;
+  }
+
+  let parts = [
+    {type:'prompt'},{type:'text',text: scripts('k8s-preload.sh')},
+    {type:'flag',text:' \\\n  --image-tar '},{type:'value',text:tar},
+    {type:'flag',text:' \\\n  --image '},{type:'value',text:image}
+  ];
+  if (nodes)   parts.push({type:'flag',text:' \\\n  --nodes '},{type:'value',text:nodes});
+  if (user)    parts.push({type:'flag',text:' \\\n  --user '},{type:'value',text:user});
+  if (key)     parts.push({type:'flag',text:' \\\n  --key '},{type:'value',text:key});
+  if (rt !== 'containerd') parts.push({type:'flag',text:' \\\n  --runtime '},{type:'value',text:rt});
+  if (ns)      parts.push({type:'flag',text:' \\\n  --namespace '},{type:'value',text:ns});
+  if (par)     parts.push({type:'flag',text:' \\\n  --parallel'});
+  if (dry)     parts.push({type:'flag',text:' \\\n  --dry-run'});
+
+  document.getElementById('k8s-cmd').innerHTML = renderCmd(parts);
+}
+
+// ── Network Policy ────────────────────────────────────────────────────────────
+function buildNetpolicy() {
+  const app     = v('np-app') || 'myapp';
+  const ns      = v('np-ns') || 'default';
+  const denyEg  = checked('np-deny-egress');
+  const allowDns = checked('np-allow-dns');
+  const allowNs = checked('np-allow-same-ns');
+  const cidrs   = v('np-cidrs').split('\n').map(s=>s.trim()).filter(Boolean);
+
+  let egressRules = '';
+  if (allowDns) {
+    egressRules += `
+    # Allow cluster DNS
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP`;
+  }
+  if (allowNs) {
+    egressRules += `
+    # Allow same-namespace traffic
+    - to:
+        - podSelector: {}`;
+  }
+  cidrs.forEach(cidr => {
+    egressRules += `
+    # Allowed CIDR
+    - to:
+        - ipBlock:
+            cidr: ${cidr}`;
+  });
+
+  const yaml = `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: airgap-network-policy
+  namespace: ${ns}
+  labels:
+    app: ${app}
+    managed-by: airgap-wrap
+spec:
+  podSelector:
+    matchLabels:
+      app: ${app}
+  policyTypes:
+    - Ingress${denyEg ? '\n    - Egress' : ''}
+  ingress:
+    - from:
+        - podSelector: {}
+${denyEg || egressRules ? `  egress:${egressRules || '\n    [] # deny all'}` : ''}`;
+
+  document.getElementById('np-yaml').textContent = yaml;
+  const applyCmd = `kubectl apply -f - <<'EOF'\n${yaml}\nEOF`;
+  document.getElementById('np-apply-cmd').innerHTML =
+    `<span class="prompt">$ </span><span class="flag">kubectl</span> apply -f <span class="value">k8s/network-policy.yaml</span>`;
+}
+
+function copyNetpolicyYaml() {
+  const yaml = document.getElementById('np-yaml').textContent;
+  navigator.clipboard.writeText(yaml).then(() => {
+    const btn = event.target;
+    btn.textContent = 'copied!';
+    setTimeout(() => btn.textContent = 'copy YAML', 1800);
+  });
+}
+
+// ── Verify commands ───────────────────────────────────────────────────────────
+function buildVerify() {
+  const tar    = v('v-tar');
+  const digest = v('v-digest');
+
+  if (!tar) {
+    document.getElementById('verify-cmd').innerHTML = '<span class="prompt">$ </span><em style="color:var(--text3)">Enter archive path above</em>';
+    document.getElementById('verify-wrap-cmd').innerHTML = '<span class="prompt">$ </span><em style="color:var(--text3)">Enter archive path above</em>';
+    return;
+  }
+
+  let sha = digest
+    ? `<span class="prompt">$ </span>echo <span class="value">${esc(digest)}</span>  <span class="value">${esc(tar)}</span> | sha256sum -c`
+    : `<span class="prompt">$ </span>sha256sum <span class="value">${esc(tar)}</span>`;
+
+  document.getElementById('verify-cmd').innerHTML = sha;
+  document.getElementById('verify-wrap-cmd').innerHTML =
+    `<span class="prompt">$ </span>${esc(state.wrapper)} verify <span class="flag">--image-tar </span><span class="value">${esc(tar)}</span>`;
+}
+
+// ── Copy to clipboard ─────────────────────────────────────────────────────────
+function copyCmd(id, btn) {
+  const el = document.getElementById(id);
+  const text = el.innerText.replace(/^\$\s+/, '');
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('copied'); }, 1800);
+  });
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+function saveSettings() {
+  state.wrapper = v('s-wrapper') || './airgap-wrap.sh';
+  state.scripts = v('s-scripts') || './scripts';
+  try {
+    localStorage.setItem('airgap-settings', JSON.stringify({
+      wrapper: state.wrapper,
+      scripts: state.scripts,
+      runtime: v('s-runtime'),
+      mode:    v('s-mode'),
+      ns:      v('s-ns'),
+      data:    v('s-data')
+    }));
+  } catch(e) {}
+}
+
+function resetSettings() {
+  ['s-wrapper','s-scripts','s-ns','s-data'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = el.placeholder || '';
+  });
+  document.getElementById('s-wrapper').value = './airgap-wrap.sh';
+  document.getElementById('s-scripts').value = './scripts';
+  saveSettings();
+}
+
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('airgap-settings') || '{}');
+    if (s.wrapper) { state.wrapper = s.wrapper; document.getElementById('s-wrapper').value = s.wrapper; }
+    if (s.scripts) { state.scripts = s.scripts; document.getElementById('s-scripts').value = s.scripts; }
+    if (s.runtime) document.getElementById('s-runtime').value = s.runtime;
+    if (s.mode)    document.getElementById('s-mode').value = s.mode;
+    if (s.ns)      document.getElementById('s-ns').value = s.ns;
+    if (s.data)    document.getElementById('s-data').value = s.data;
+  } catch(e) {}
+}
+
+// ── Finalize config → Dashboard ───────────────────────────────────────────────
+function finaliseConfig() {
+  const image = v('d-image') || '—';
+  const tar   = v('d-tar')   || '—';
+  const name  = v('d-name')  || 'airgap-app';
+  const port  = v('d-port')  || '—';
+  const ns    = v('d-ns')    || 'default';
+
+  document.getElementById('di-image').textContent = image;
+  document.getElementById('di-tar').textContent   = tar;
+  document.getElementById('di-name').textContent  = name;
+  document.getElementById('di-port').textContent  = port;
+  document.getElementById('di-ns').textContent    = ns;
+  document.getElementById('dash-mode').textContent = state.deployMode;
+  document.getElementById('dash-runtime').textContent = v('d-runtime') || 'auto';
+
+  addLog('ok', `Configuration saved: ${image} → ${state.deployMode} (${name})`);
+
+  // nav to dashboard
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-dashboard').classList.add('active');
+  document.querySelectorAll('.nav-item')[0].classList.add('active');
+}
+
+// ── Log stream ────────────────────────────────────────────────────────────────
+function addLog(type, msg) {
+  const el = document.getElementById('cmd-history');
+  const ts  = new Date().toTimeString().slice(0,8);
+  const cls = type === 'ok' ? 'log-ok' : type === 'warn' ? 'log-warn' : type === 'err' ? 'log-err' : 'log-info';
+  const tag = type === 'ok' ? '[OK]' : type === 'warn' ? '[WARN]' : type === 'err' ? '[ERROR]' : '[INFO]';
+  el.innerHTML += `<span class="log-line"><span class="log-ts">${ts}</span><span class="${cls}">${tag}</span>  ${esc(msg)}</span>\n`;
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadSettings();
+  buildNetpolicy();
+  setTimeout(() => addLog('info', 'Runtime detection: scanning for docker / podman / nerdctl'), 600);
+  setTimeout(() => addLog('info', 'Pull policy: NEVER — true air-gap mode active'), 1200);
+  setTimeout(() => addLog('ok',   'UI ready — configure a deployment to get started'), 1800);
+});
+</script>
+</body>
+</html>
