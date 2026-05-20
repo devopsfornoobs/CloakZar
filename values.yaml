@@ -1,0 +1,103 @@
+# ==============================================================================
+# k8s/values.yaml — Kubernetes deployment tuning for air-gap wrapper
+# Override any of these via: airgap-wrap.sh deploy --mode kubernetes
+# ==============================================================================
+
+# -- Deployment
+replicaCount: 1
+
+image:
+  # Must be pre-loaded on nodes; no pull from registry
+  pullPolicy: Never
+  name: ""       # Required: set via --image or IMAGE_NAME
+  tag: ""        # Optional; can be part of image name
+
+nameOverride: ""
+containerName: "airgap-app"
+
+# -- Service
+service:
+  type: NodePort     # ClusterIP | NodePort | LoadBalancer
+  port: 80
+  nodePort: 30080    # Only used when type=NodePort; 30000-32767
+
+# -- Resources
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "1000m"
+    memory: "512Mi"
+
+# -- Storage
+persistence:
+  enabled: true
+  size: "1Gi"
+  storageClass: ""    # Leave blank for default SC; use "-" for emptyDir
+  accessMode: ReadWriteOnce
+  mountPath: /data
+
+# -- Config
+config:
+  mountPath: /config
+  readOnly: true
+
+# -- Security
+securityContext:
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  dropCapabilities:
+    - ALL
+
+# -- Health checks
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 15
+    periodSeconds: 20
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+# -- Air-gap network policy
+networkPolicy:
+  enabled: true
+  # Allow ingress only from same namespace by default
+  ingressFromNamespace: true
+  # Deny all egress by default (true air-gap)
+  denyEgress: true
+  # Whitelist specific egress CIDRs if needed (e.g. internal services)
+  egressCIDRs: []
+  #  - 10.0.0.0/8
+  #  - 172.16.0.0/12
+
+# -- Pod disruption budget
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+# -- Horizontal pod autoscaler
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 80
+
+# -- Node affinity / tolerations
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# -- Extra environment variables (appended to env-file)
+extraEnv: []
+#  - name: MY_VAR
+#    value: "my-value"
+
+# -- Init containers (e.g. for db migrations)
+initContainers: []
+
+# -- Sidecar containers (e.g. log forwarder)
+sidecars: []
